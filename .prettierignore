@@ -1,0 +1,4 @@
+src/mapRuntime.generated.ts
+dist/
+dist-ios/
+node_modules/
