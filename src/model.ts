@@ -92,6 +92,7 @@ export const LibrarySchema = z.object({
   version: z.literal(1),
   trips: z.array(TripSchema).max(100),
   theme: z.enum(["system", "light", "dark"]),
+  homeView: z.enum(["grid", "list"]).optional(),
 });
 export type Trip = z.infer<typeof TripSchema>;
 export type Step = z.infer<typeof StepSchema>;

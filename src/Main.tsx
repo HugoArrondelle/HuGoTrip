@@ -78,6 +78,7 @@ import {
 import { initialLibrary, loadLibrary, saveLibrary } from "./storage";
 import { exportTrip, importTrip, pickAttachment, showDocument } from "./files";
 import { ItemForm, StepForm, TripForm } from "./forms";
+import { Home } from "./Home";
 import { JourneyDays } from "./JourneyDays";
 import { NightProgress, RouteStep } from "./ItineraryViews";
 import { CoverArt, RouteMap } from "./RouteMap";
@@ -491,245 +492,22 @@ export default function Main() {
               }}
             >
               {!trip ? (
-                <>
-                  <View
-                    style={[
-                      s.between,
-                      {
-                        paddingHorizontal: 24,
-                        paddingTop: 14,
-                        paddingBottom: 12,
-                      },
-                    ]}
-                  >
-                    <View style={s.row}>
-                      <View
-                        style={{
-                          width: 38,
-                          height: 38,
-                          borderRadius: 14,
-                          backgroundColor: c.ink,
-                          alignItems: "center",
-                          justifyContent: "center",
-                        }}
-                      >
-                        <Route color={c.bg} size={22} />
-                      </View>
-                      <Txt
-                        style={{
-                          fontSize: 22,
-                          fontFamily: "DMB",
-                          letterSpacing: -1,
-                        }}
-                      >
-                        HuGoTrip<Txt style={{ color: c.accent }}> .</Txt>
-                      </Txt>
-                    </View>
-                    <IconButton
-                      icon={Settings2}
-                      label="Réglages"
-                      onPress={() => setEditor({ type: "settings" })}
-                    />
-                  </View>
-                  <ScrollView contentContainerStyle={s.page}>
-                    <View style={{ gap: 9, paddingTop: 14 }}>
-                      <Txt style={[s.eyebrow, { color: c.accent }]}>
-                        VOTRE PROCHAIN CHAPITRE
-                      </Txt>
-                      <Txt style={[s.h1, { fontSize: 30, lineHeight: 38 }]}>
-                        {"Un voyage à imaginer.\nDes souvenirs à deux."}
-                      </Txt>
-                      <Txt style={{ color: c.muted, fontSize: 15 }}>
-                        {
-                          "Les étapes, les journées, les petits détails.\nTout votre voyage, au même endroit."
-                        }
-                      </Txt>
-                    </View>
-                    <View
-                      style={{
-                        borderRadius: 28,
-                        overflow: "hidden",
-                        height: 218,
-                        backgroundColor: c.water,
-                      }}
-                    >
-                      <CoverArt />
-                      <View
-                        style={{
-                          position: "absolute",
-                          bottom: 20,
-                          left: 22,
-                          right: 22,
-                        }}
-                      >
-                        <View style={[s.row, { gap: 6, marginBottom: 6 }]}>
-                          <View
-                            style={{
-                              width: 6,
-                              height: 6,
-                              borderRadius: 3,
-                              backgroundColor: "#F3E9C9",
-                            }}
-                          />
-                          <Txt
-                            style={[
-                              s.eyebrow,
-                              { color: "#F3E9C9", fontSize: 10 },
-                            ]}
-                          >
-                            MOINS DE DOCUMENTS, PLUS D’HORIZONS
-                          </Txt>
-                        </View>
-                        <Txt
-                          style={[
-                            s.h2,
-                            { color: "#FFFFFF", fontSize: 27, lineHeight: 32 },
-                          ]}
-                        >
-                          Et si on partait ?
-                        </Txt>
-                      </View>
-                    </View>
-                    <View style={s.between}>
-                      <Txt style={s.h2}>
-                        Nos voyages
-                        <Txt style={{ color: c.muted, fontSize: 15 }}>
-                          {" "}
-                          {library.trips.length.toString().padStart(2, "0")}
-                        </Txt>
-                      </Txt>
-                      <IconButton
-                        icon={Plus}
-                        label="Créer un voyage"
-                        onPress={() => setEditor({ type: "trip" })}
-                      />
-                    </View>
-                    {library.trips.map((t) => (
-                      <Pressable
-                        key={t.id}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Ouvrir ${t.title}`}
-                        onPress={() => openTrip(t.id)}
-                        style={({ pressed }) => [
-                          s.card,
-                          s.shadow,
-                          {
-                            padding: 0,
-                            overflow: "hidden",
-                            backgroundColor: c.card,
-                            borderColor: c.line,
-                            opacity: pressed ? 0.85 : 1,
-                          },
-                        ]}
-                      >
-                        <View style={{ height: 155, backgroundColor: c.water }}>
-                          {t.cover ? (
-                            <Image
-                              source={{ uri: t.cover }}
-                              style={{ width: "100%", height: "100%" }}
-                            />
-                          ) : (
-                            <CoverArt />
-                          )}
-                          <View
-                            style={{
-                              position: "absolute",
-                              top: 14,
-                              left: 14,
-                              backgroundColor: c.card,
-                              borderRadius: 20,
-                              paddingHorizontal: 12,
-                              paddingVertical: 6,
-                            }}
-                          >
-                            <Txt style={{ fontFamily: "DMB", fontSize: 11 }}>
-                              {t.startDate
-                                ? new Date(
-                                    `${t.startDate}T12:00:00Z`,
-                                  ).getUTCFullYear()
-                                : "À IMAGINER"}
-                            </Txt>
-                          </View>
-                        </View>
-                        <View style={{ padding: 18, gap: 9 }}>
-                          <View style={s.between}>
-                            <Txt style={[s.h3, { flex: 1 }]}>{t.title}</Txt>
-                            <ArrowRight size={20} color={c.accent} />
-                          </View>
-                          <View style={s.row}>
-                            <CalendarDays size={14} color={c.muted} />
-                            <Txt
-                              style={{ fontSize: 12, color: c.muted, flex: 1 }}
-                            >
-                              {t.startDate
-                                ? `${formatDate(t.startDate, true)} → ${formatDate(addDays(t.startDate, expectedNights(t)), true)}`
-                                : "Dates à définir"}{" "}
-                              · {expectedNights(t)} nuits
-                            </Txt>
-                          </View>
-                          <Txt
-                            style={{ fontSize: 12, color: c.muted }}
-                            numberOfLines={1}
-                          >
-                            {t.steps.length
-                              ? t.steps.map((s) => s.name).join(" → ")
-                              : "Une première étape à ajouter"}
-                          </Txt>
-                        </View>
-                      </Pressable>
-                    ))}
-                    {library.trips.length === 0 && (
-                      <View style={{ gap: 12 }}>
-                        <Button
-                          label="Créer mon premier voyage"
-                          icon={Plus}
-                          onPress={() => setEditor({ type: "trip" })}
-                        />
-                        <Button
-                          label="Essayer le parcours en Thaïlande"
-                          icon={Route}
-                          onPress={() => {
-                            addTrip(makeExample());
-                            notify(
-                              "Votre point de départ",
-                              "Le parcours du 8 au 29 mars 2027 est prêt. La répartition des 21 nuits est une proposition modifiable ; aucune activité ni réservation n’a été inventée.",
-                            );
-                          }}
-                          subtle
-                        />
-                      </View>
-                    )}
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={importCopy}
-                      style={[
-                        s.card,
-                        s.row,
-                        { backgroundColor: c.soft, borderColor: c.line },
-                      ]}
-                    >
-                      <Download size={22} color={c.accent} />
-                      <View style={{ flex: 1 }}>
-                        <Txt style={s.label}>Recevoir un voyage</Txt>
-                        <Txt style={{ fontSize: 12, color: c.muted }}>
-                          Importer une copie transmise par votre moitié
-                        </Txt>
-                      </View>
-                      <ChevronRight size={18} color={c.muted} />
-                    </Pressable>
-                    <View
-                      style={[
-                        s.row,
-                        { justifyContent: "center", gap: 6, paddingTop: 8 },
-                      ]}
-                    >
-                      <ShieldCheck size={14} color={c.muted} />
-                      <Txt style={{ fontSize: 11, color: c.muted }}>
-                        Privé, sur votre iPhone. Même hors ligne.
-                      </Txt>
-                    </View>
-                  </ScrollView>
-                </>
+                <Home
+                  trips={library.trips}
+                  view={library.homeView ?? "grid"}
+                  onView={(homeView) => setLibrary((p) => ({ ...p, homeView }))}
+                  onOpen={openTrip}
+                  onCreate={() => setEditor({ type: "trip" })}
+                  onImport={importCopy}
+                  onSettings={() => setEditor({ type: "settings" })}
+                  onExample={() => {
+                    addTrip(makeExample());
+                    notify(
+                      "Votre point de départ",
+                      "Le parcours du 8 au 29 mars 2027 est prêt. La répartition des 21 nuits est une proposition modifiable ; aucune activité ni réservation n’a été inventée.",
+                    );
+                  }}
+                />
               ) : (
                 <>
                   <View

@@ -86,3 +86,9 @@ La vue Simple présente destinations, dates et contrôles de nuits. La vue Déta
 L’onglet Journées présente toutes les dates, y compris les journées sans étape et le jour du retour. Les cartes s’ouvrent au toucher ; la barre de dates permet de rejoindre une journée. Les activités restent réordonnables dans la journée ouverte. Sans dates précises, les cartes utilisent « Jour 1 », « Jour 2 », etc. Les réservations à dates fixes conservent leurs dates.
 
 Dans la fiche d’une activité, « Jour du voyage » permet de la déplacer vers une autre journée, même au-delà de son étape initiale. Ce déplacement conserve l’étape, l’adresse, le lien et les coordonnées. Une activité non déplacée explicitement continue de suivre les dates de son étape. Les documents restent liés à la même activité.
+
+## Accueil : mosaïque ou liste
+
+L’accueil présente directement les voyages, avec un en-tête compact, leurs couvertures et deux modes d’affichage : mosaïque (deux colonnes sur iPhone, trois sur une grande fenêtre) ou liste avec vignettes. Le choix reste enregistré sur l’appareil, indépendamment des voyages exportés. Vos photos sont utilisées comme couvertures ; une illustration locale apparaît quand aucune photo n’a été choisie.
+
+Les actions « Nouveau voyage » et « Importer » restent accessibles en bas de l’écran. L’état vide permet de créer un premier voyage ou d’essayer le parcours thaïlandais. Les captures `docs/design-accueil-mosaique.png` et `docs/design-accueil-liste.png` utilisent des voyages de démonstration isolés ; elles ne créent aucun voyage dans les données de l’utilisateur.

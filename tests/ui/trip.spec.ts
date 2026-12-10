@@ -571,3 +571,89 @@ test("20 days fix 19 nights and exceeding the target turns the counter red", asy
     .click();
   await expect(page.getByText("20/19", { exact: true })).toBeVisible();
 });
+
+test("home switches between mosaic and rows and remembers the chosen view", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page
+    .getByRole("button", {
+      name: "Essayer le parcours en Thaïlande",
+      exact: true,
+    })
+    .click();
+  await page.getByRole("button", { name: "Compris", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Tous nos voyages", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Créer un voyage", exact: true })
+    .click();
+  await page
+    .getByRole("textbox", { name: "Nom du voyage", exact: true })
+    .fill("Un week-end à Lisbonne");
+  await page
+    .getByRole("textbox", { name: "Nombre de jours du voyage", exact: true })
+    .fill("3");
+  await page
+    .getByRole("button", { name: "Créer mon voyage", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Tous nos voyages", exact: true })
+    .click();
+  const first = page.getByRole("button", {
+    name: "Ouvrir Trois semaines en Thaïlande",
+    exact: true,
+  });
+  const second = page.getByRole("button", {
+    name: "Ouvrir Un week-end à Lisbonne",
+    exact: true,
+  });
+  let a = await first.boundingBox(),
+    b = await second.boundingBox();
+  expect(a).not.toBeNull();
+  expect(b).not.toBeNull();
+  expect(Math.abs(a!.y - b!.y)).toBeLessThan(3);
+  expect(b!.x).toBeGreaterThan(a!.x + 100);
+  await page
+    .getByRole("button", { name: "Afficher en liste", exact: true })
+    .click();
+  a = await first.boundingBox();
+  b = await second.boundingBox();
+  expect(Math.abs(a!.x - b!.x)).toBeLessThan(3);
+  expect(b!.y).toBeGreaterThan(a!.y + 80);
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const data = localStorage.getItem("hugotrip.library.v1");
+        return data ? JSON.parse(data).homeView : undefined;
+      }),
+    )
+    .toBe("list");
+  await page.reload();
+  await expect(first).toBeVisible();
+  a = await first.boundingBox();
+  b = await second.boundingBox();
+  expect(Math.abs(a!.x - b!.x)).toBeLessThan(3);
+  expect(b!.y).toBeGreaterThan(a!.y + 80);
+  await page.setViewportSize({ width: 320, height: 740 });
+  await expect(first).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBeTruthy();
+  await page
+    .getByRole("button", { name: "Afficher en mosaïque", exact: true })
+    .click();
+  await expect(first).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBeTruthy();
+  await first.click();
+  await expect(
+    page.getByText("Le fil du voyage", { exact: true }),
+  ).toBeVisible();
+});
