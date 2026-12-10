@@ -14,6 +14,11 @@ import {
   stepOffset,
   uid,
   totalNights,
+  expectedNights,
+  plannedEndDate,
+  dayDiff,
+  journeyNights,
+  activityDay,
 } from "./model";
 import { Button, Field, Sheet, Txt, s, usePalette } from "./ui";
 import { keepImage } from "./files";
@@ -77,11 +82,57 @@ export function TripForm({
   const [title, setTitle] = useState(trip?.title ?? ""),
     [start, setStart] = useState(inputDate(trip?.startDate)),
     [cover, setCover] = useState(trip?.cover),
-    [plannedNights, setPlannedNights] = useState(
-      trip ? String(trip.plannedNights ?? totalNights(trip)) : "",
+    [end, setEnd] = useState(
+      inputDate(trip ? plannedEndDate(trip) : undefined),
     ),
+    [days, setDays] = useState(trip ? String(expectedNights(trip) + 1) : "1"),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
+  const validDate = (text: string) => {
+    try {
+      return parseDate(text);
+    } catch {
+      return undefined;
+    }
+  };
+  const changeStart = (text: string) => {
+    setStart(text);
+    if (!text.trim()) {
+      setEnd("");
+      return;
+    }
+    const first = validDate(text),
+      last = validDate(end);
+    if (first && last && last >= first)
+      setDays(String(dayDiff(first, last) + 1));
+    else if (
+      first &&
+      !end.trim() &&
+      Number.isInteger(Number(days)) &&
+      Number(days) >= 1 &&
+      Number(days) <= 3651
+    )
+      setEnd(inputDate(addDays(first, Number(days) - 1)));
+  };
+  const changeEnd = (text: string) => {
+    setEnd(text);
+    const first = validDate(start),
+      last = validDate(text);
+    if (first && last && last >= first)
+      setDays(String(dayDiff(first, last) + 1));
+  };
+  const changeDays = (text: string) => {
+    setDays(text);
+    const first = validDate(start);
+    if (
+      first &&
+      text.trim() &&
+      Number.isInteger(Number(text)) &&
+      Number(text) >= 1 &&
+      Number(text) <= 3651
+    )
+      setEnd(inputDate(addDays(first, Number(text) - 1)));
+  };
   const photo = async () => {
     setBusy(true);
     try {
@@ -103,22 +154,29 @@ export function TripForm({
   const submit = () => {
     try {
       if (!title.trim()) throw new Error("Donnez un nom au voyage.");
-      if (
-        plannedNights.trim() &&
-        (!Number.isInteger(Number(plannedNights)) ||
-          Number(plannedNights) < 0 ||
-          Number(plannedNights) > 3650)
-      )
-        throw new Error("Indiquez un nombre de nuits compris entre 0 et 3650.");
+      const count = Number(days);
+      if (!days.trim() || !Number.isInteger(count) || count < 1 || count > 3651)
+        throw new Error("Indiquez un nombre de jours compris entre 1 et 3651.");
+      const departure = parseDate(start),
+        returnDate = parseDate(end);
+      if (returnDate && !departure)
+        throw new Error(
+          "Renseignez le départ pour définir une date de retour.",
+        );
+      if (departure && returnDate && returnDate < departure)
+        throw new Error("Le retour ne peut pas précéder le départ.");
+      const nights =
+        departure && returnDate ? dayDiff(departure, returnDate) : count - 1;
       onSave(
         TripSchema.parse({
           ...trip,
           id: trip?.id ?? uid(),
           title: title.trim(),
-          startDate: parseDate(start),
-          plannedNights: plannedNights.trim()
-            ? Number(plannedNights)
+          startDate: departure,
+          endDate: departure
+            ? (returnDate ?? addDays(departure, nights))
             : undefined,
+          plannedNights: nights,
           cover,
           steps: trip?.steps ?? [],
           items: trip?.items ?? [],
@@ -143,17 +201,27 @@ export function TripForm({
       <Field
         label="Date de départ (facultative)"
         value={start}
-        onChangeText={setStart}
+        onChangeText={changeStart}
         placeholder="JJ/MM/AAAA"
         hint="Sans date, le programme s’affiche en Jour 1, Jour 2…"
       />
       <Field
-        label="Nombre de nuits prévues (facultatif)"
-        value={plannedNights}
-        onChangeText={setPlannedNights}
+        label="Date de retour (facultative)"
+        value={end}
+        onChangeText={changeEnd}
+        placeholder="JJ/MM/AAAA"
+      />
+      <Field
+        label="Nombre de jours du voyage"
+        value={days}
+        onChangeText={changeDays}
         keyboardType="number-pad"
-        placeholder="21"
-        hint="La durée prévue permet de repérer les nuits et journées qu’il reste à planifier."
+        placeholder="20"
+        hint={
+          Number(days) >= 1
+            ? `${days} jours = ${Math.max(0, Number(days) - 1)} nuits prévues. Cette durée reste fixe quand vous ajustez les étapes.`
+            : "Les nuits prévues correspondent à la différence entre les dates de départ et de retour."
+        }
       />
       {cover && (
         <Image
@@ -407,6 +475,26 @@ export function ItemForm({
     [end, setEnd] = useState(inputDate(v.endDate));
   const [lat, setLat] = useState(v.lat?.toFixed(5) ?? ""),
     [lon, setLon] = useState(v.lon?.toFixed(5) ?? "");
+  const [travelDay, setTravelDay] = useState(
+    String(
+      (item?.fixedDate && trip.startDate
+        ? dayDiff(trip.startDate, item.fixedDate)
+        : activityDay(trip, initial)) + 1,
+    ),
+  );
+  const [dayChanged, setDayChanged] = useState(false);
+  const changeTravelDay = (text: string) => {
+    setTravelDay(text);
+    setDayChanged(true);
+    if (
+      fixed &&
+      trip.startDate &&
+      /^\d+$/.test(text) &&
+      Number(text) >= 1 &&
+      Number(text) <= journeyNights(trip) + 1
+    )
+      setStart(inputDate(addDays(trip.startDate, Number(text) - 1)));
+  };
   const field = (
     key: keyof Item,
     label: string,
@@ -427,6 +515,18 @@ export function ItemForm({
   const submit = () => {
     try {
       if (!v.title.trim()) throw new Error("Donnez un nom à cet élément.");
+      if (
+        kind === "activity" &&
+        (!travelDay.trim() ||
+          !Number.isInteger(Number(travelDay)) ||
+          Number(travelDay) < 1 ||
+          Number(travelDay) > journeyNights(trip) + 1)
+      )
+        throw new Error("Choisissez un jour appartenant au voyage.");
+      const chosenDay =
+        kind === "activity"
+          ? Number(travelDay) - 1
+          : stepOffset(trip, v.stepId) + v.day;
       if (v.time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(v.time))
         throw new Error("L’horaire doit être au format HH:MM (ex. 09:30).");
       if (v.link && !/^https?:\/\//i.test(v.link.trim()))
@@ -437,7 +537,7 @@ export function ItemForm({
       let endDate = kind === "stay" && fixed ? parseDate(end) : undefined;
       if (fixed && !fixedDate) throw new Error("Renseignez la date fixe.");
       if (v.booked && trip.startDate && !fixedDate) {
-        fixedDate = addDays(trip.startDate, stepOffset(trip, v.stepId) + v.day);
+        fixedDate = addDays(trip.startDate, chosenDay);
         if (kind === "stay")
           endDate = addDays(
             trip.startDate,
@@ -448,6 +548,10 @@ export function ItemForm({
         throw new Error("Le départ du logement doit suivre l’arrivée.");
       const result = ItemSchema.safeParse({
         ...v,
+        scheduledDay:
+          kind === "activity" && dayChanged
+            ? Number(travelDay) - 1
+            : v.scheduledDay,
         title: v.title.trim(),
         link: v.link.trim(),
         lat: lat.trim() ? Number(lat.replace(",", ".")) : undefined,
@@ -499,7 +603,13 @@ export function ItemForm({
           <Pressable
             accessibilityRole="button"
             key={st.id}
-            onPress={() => setV({ ...v, stepId: st.id, day: 0 })}
+            onPress={() => {
+              setV({ ...v, stepId: st.id, day: 0, scheduledDay: undefined });
+              if (kind === "activity") {
+                setTravelDay(String(stepOffset(trip, st.id) + 1));
+                setDayChanged(false);
+              }
+            }}
             style={[
               s.chip,
               { backgroundColor: st.id === v.stepId ? c.tint : c.soft },
@@ -516,7 +626,16 @@ export function ItemForm({
           </Pressable>
         ))}
       </View>
-      {kind !== "place" && (
+      {kind === "activity" && (
+        <Field
+          label="Jour du voyage"
+          value={travelDay}
+          onChangeText={changeTravelDay}
+          keyboardType="number-pad"
+          hint={`De 1 à ${journeyNights(trip) + 1}. Changer de jour conserve le lieu, l’adresse et l’étape de l’activité.`}
+        />
+      )}
+      {kind === "stay" && (
         <>
           <Field
             label="Jour dans cette étape"
@@ -565,7 +684,12 @@ export function ItemForm({
               if (b && !start && trip.startDate)
                 setStart(
                   inputDate(
-                    addDays(trip.startDate, stepOffset(trip, v.stepId) + v.day),
+                    addDays(
+                      trip.startDate,
+                      kind === "activity"
+                        ? Number(travelDay) - 1
+                        : stepOffset(trip, v.stepId) + v.day,
+                    ),
                   ),
                 );
               if (b && kind === "stay" && !end && trip.startDate)
@@ -589,7 +713,21 @@ export function ItemForm({
                       : "Date fixe (JJ/MM/AAAA)"
                   }
                   value={start}
-                  onChangeText={setStart}
+                  onChangeText={(text) => {
+                    setStart(text);
+                    if (kind === "activity" && trip.startDate) {
+                      try {
+                        const date = parseDate(text);
+                        if (date) {
+                          const n = dayDiff(trip.startDate, date);
+                          if (n >= 0 && n <= journeyNights(trip)) {
+                            setTravelDay(String(n + 1));
+                            setDayChanged(true);
+                          }
+                        }
+                      } catch {}
+                    }
+                  }}
                   placeholder="JJ/MM/AAAA"
                 />
               }
@@ -621,7 +759,7 @@ export function ItemForm({
         label="Enregistrer"
         icon={Check}
         onPress={() => {
-          if (v.day > current.nights && kind !== "place") {
+          if (v.day > current.nights && kind === "stay") {
             setError("Choisissez un jour appartenant à cette étape.");
             return;
           }

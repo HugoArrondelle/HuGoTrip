@@ -17,6 +17,8 @@ import {
   formatDate,
   stepOffset,
   totalNights,
+  expectedNights,
+  activityDay,
 } from "./model";
 import { Button, Txt, s, usePalette } from "./ui";
 export function NightProgress({
@@ -32,8 +34,14 @@ export function NightProgress({
 }) {
   const c = usePalette();
   const planned = totalNights(trip),
-    target = trip.plannedNights ?? planned;
+    target = expectedNights(trip);
   const left = Math.max(0, target - planned);
+  const over = planned > target;
+  const counterColor = over
+    ? c.bg === "#0C1C20"
+      ? "#FF8D8D"
+      : "#C9343D"
+    : c.accent;
   const fraction = target > 0 ? Math.min(1, planned / target) : 0;
   return (
     <View style={{ gap: 12 }}>
@@ -65,7 +73,7 @@ export function NightProgress({
                 cx={31}
                 cy={31}
                 r={27}
-                stroke={c.accent}
+                stroke={counterColor}
                 strokeWidth={4}
                 fill="none"
                 strokeDasharray={`${fraction * 170} 170`}
@@ -73,12 +81,20 @@ export function NightProgress({
                 origin="31,31"
               />
             </Svg>
-            <Txt style={{ fontFamily: "DMB", fontSize: 12 }}>
+            <Txt
+              style={{
+                fontFamily: "DMB",
+                fontSize: 12,
+                color: over ? counterColor : c.ink,
+              }}
+            >
               {planned}/{target}
             </Txt>
           </View>
           <View>
-            <Txt style={s.label}>Nuits prévues</Txt>
+            <Txt style={[s.label, { color: over ? counterColor : c.ink }]}>
+              Nuits prévues
+            </Txt>
           </View>
         </Pressable>
         <View
@@ -118,7 +134,7 @@ export function NightProgress({
       <Txt
         style={{
           fontSize: 11,
-          color: planned > target ? c.coral : c.muted,
+          color: over ? counterColor : c.muted,
         }}
       >
         {planned > target
@@ -273,7 +289,7 @@ export function RouteStep({
                   <Sun size={16} color={c.accent} />
                   <Txt style={{ flex: 1, fontSize: 13 }}>{i.title}</Txt>
                   <Txt style={{ fontSize: 11, color: c.muted }}>
-                    {i.time || `Jour ${i.day + 1}`}
+                    {i.time || `Jour ${activityDay(trip, i) + 1}`}
                   </Txt>
                 </Pressable>
               ))

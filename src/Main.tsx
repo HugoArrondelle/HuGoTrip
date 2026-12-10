@@ -66,6 +66,10 @@ import {
   stepOffset,
   totalNights,
   journeyNights,
+  expectedNights,
+  plannedEndDate,
+  activityDay,
+  ensureTripDuration,
   stepForDay,
   activitiesForDay,
   Trip,
@@ -142,7 +146,7 @@ export default function Main() {
   useEffect(() => {
     loadLibrary()
       .then(({ library: lib, recovered }) => {
-        setLibrary(lib);
+        setLibrary({ ...lib, trips: lib.trips.map(ensureTripDuration) });
         setLoaded(true);
         if (recovered)
           setNotice({
@@ -232,7 +236,7 @@ export default function Main() {
       );
       return;
     }
-    setLibrary((p) => ({ ...p, trips: [...p.trips, t] }));
+    setLibrary((p) => ({ ...p, trips: [...p.trips, ensureTripDuration(t)] }));
     setEditor(undefined);
     openTrip(t.id);
   };
@@ -396,13 +400,14 @@ export default function Main() {
       </View>
     );
   const c = palette;
-  const nights = trip ? journeyNights(trip) : 0;
+  const nights = trip ? expectedNights(trip) : 0;
   const activeStep = trip ? stepForDay(trip, day) : undefined;
   const warnings = trip
     ? trip.items.filter(
         (i) =>
           conflicts(trip, i) ||
           (!i.fixedDate &&
+            i.scheduledDay === undefined &&
             i.day > (trip.steps.find((s) => s.id === i.stepId)?.nights ?? 0)),
       )
     : [];
@@ -657,9 +662,9 @@ export default function Main() {
                               style={{ fontSize: 12, color: c.muted, flex: 1 }}
                             >
                               {t.startDate
-                                ? `${formatDate(t.startDate, true)} → ${formatDate(addDays(t.startDate, journeyNights(t)), true)}`
+                                ? `${formatDate(t.startDate, true)} → ${formatDate(addDays(t.startDate, expectedNights(t)), true)}`
                                 : "Dates à définir"}{" "}
-                              · {journeyNights(t)} nuits
+                              · {expectedNights(t)} nuits
                             </Txt>
                           </View>
                           <Txt
@@ -1608,7 +1613,7 @@ function ItemCard({
           <Txt style={{ fontSize: 11, color: c.muted }}>
             {step?.name}
             {item.kind !== "place"
-              ? ` · ${date ? formatDate(date, true) : `Jour ${stepOffset(trip, item.stepId) + item.day + 1}`}`
+              ? ` · ${date ? formatDate(date, true) : `Jour ${activityDay(trip, item) + 1}`}`
               : ""}
             {item.endDate ? ` → ${formatDate(item.endDate, true)}` : ""}
           </Txt>

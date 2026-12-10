@@ -138,12 +138,14 @@ test("planned nights keep unassigned calendar days visible, including the final 
   assert.equal(stepForDay(t, 3), undefined);
   assert.equal(stepForDay(t, 21), undefined);
   t.plannedNights = 3;
+  delete t.endDate;
   assert.equal(stepForDay(t, 3)?.name, "Bangkok");
 });
 test("legacy trips and overplanned trips retain every assigned day", async () => {
   const { journeyNights } = await import("../src/model");
   const t = makeExample();
   delete t.plannedNights;
+  delete t.endDate;
   assert.equal(journeyNights(t), 21);
   t.plannedNights = 10;
   assert.equal(journeyNights(t), 21);
@@ -151,4 +153,51 @@ test("legacy trips and overplanned trips retain every assigned day", async () =>
     TripSchema.safeParse({ ...t, plannedNights: -1 }).success,
     false,
   );
+});
+
+test("moving an activity across travel days preserves its original place", async () => {
+  const { activitiesForDay, activityDay } = await import("../src/model");
+  const t = makeExample();
+  const original = {
+    ...emptyItem("activity", t.steps[0].id),
+    title: "Grand Palais",
+    address: "Bangkok",
+    lat: 13.75,
+    lon: 100.49,
+  };
+  const moved = { ...original, scheduledDay: 4 };
+  t.items = [moved];
+  assert.equal(activityDay(t, moved), 4);
+  assert.equal(itemDate(t, moved), "2027-03-12");
+  assert.deepEqual(activitiesForDay(t, 4), [moved]);
+  assert.equal(activitiesForDay(t, 0).length, 0);
+  assert.equal(moved.stepId, original.stepId);
+  assert.equal(moved.address, original.address);
+  assert.equal(moved.lat, original.lat);
+  delete t.startDate;
+  assert.deepEqual(activitiesForDay(t, 4), [moved]);
+});
+test("date-based target stays fixed at 19 as assigned nights reach 18, 19, 20", async () => {
+  const { expectedNights, plannedEndDate, ensureTripDuration } =
+    await import("../src/model");
+  const t = makeExample();
+  t.endDate = "2027-03-27";
+  t.steps = [{ ...t.steps[0], nights: 18 }];
+  for (const n of [18, 19, 20]) {
+    t.steps[0].nights = n;
+    assert.equal(expectedNights(t), 19);
+    assert.equal(plannedEndDate(t), "2027-03-27");
+  }
+  assert.equal(
+    TripSchema.safeParse({ ...t, endDate: "2027-03-07" }).success,
+    false,
+  );
+  const legacy = makeExample();
+  delete legacy.endDate;
+  delete legacy.plannedNights;
+  const frozen = ensureTripDuration(legacy);
+  frozen.steps = frozen.steps.map((s, i) =>
+    i === 0 ? { ...s, nights: 4 } : s,
+  );
+  assert.equal(expectedNights(frozen), 21);
 });

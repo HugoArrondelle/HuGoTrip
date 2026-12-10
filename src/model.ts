@@ -26,6 +26,7 @@ export const ItemSchema = z.object({
   title: text.min(1).max(200),
   stepId: text,
   day: z.number().int().min(0).max(3660),
+  scheduledDay: z.number().int().min(0).max(3660).optional(),
   time: text,
   duration: text,
   notes: text,
@@ -53,6 +54,7 @@ export const TripSchema = z
     id: text,
     title: text.min(1),
     startDate: date.optional(),
+    endDate: date.optional(),
     plannedNights: z.number().int().min(0).max(3650).optional(),
     cover: localUri.optional(),
     steps: z.array(StepSchema).max(100),
@@ -60,6 +62,20 @@ export const TripSchema = z
     documents: z.array(AttachmentSchema).max(100),
   })
   .superRefine((trip, ctx) => {
+    if (trip.endDate && (!trip.startDate || trip.endDate < trip.startDate))
+      ctx.addIssue({
+        code: "custom",
+        message: "La date de retour doit suivre ou égaler la date de départ.",
+      });
+    if (
+      trip.startDate &&
+      trip.endDate &&
+      dayDiff(trip.startDate, trip.endDate) > 3650
+    )
+      ctx.addIssue({
+        code: "custom",
+        message: "Le voyage ne peut pas dépasser 3651 jours.",
+      });
     if (
       new Set(trip.steps.map((s) => s.id)).size !== trip.steps.length ||
       new Set(trip.items.map((s) => s.id)).size !== trip.items.length ||
@@ -114,9 +130,7 @@ export function stepOffset(t: Trip, id: string) {
 export function itemDate(t: Trip, i: Item) {
   return (
     i.fixedDate ??
-    (t.startDate
-      ? addDays(t.startDate, stepOffset(t, i.stepId) + i.day)
-      : undefined)
+    (t.startDate ? addDays(t.startDate, activityDay(t, i)) : undefined)
   );
 }
 export function conflicts(t: Trip, i: Item) {
@@ -186,6 +200,7 @@ export function makeExample(): Trip {
     id: uid(),
     title: "Trois semaines en Thaïlande",
     startDate: "2027-03-08",
+    endDate: "2027-03-29",
     plannedNights: 21,
     steps: places.map(([name, nights, lat, lon]) => ({
       id: uid(),
@@ -200,8 +215,26 @@ export function makeExample(): Trip {
 }
 
 // Older trips keep their step-based duration until an intended duration is supplied.
+export const expectedNights = (t: Trip) =>
+  t.startDate && t.endDate
+    ? dayDiff(t.startDate, t.endDate)
+    : (t.plannedNights ?? totalNights(t));
+export const plannedEndDate = (t: Trip) =>
+  t.startDate
+    ? (t.endDate ?? addDays(t.startDate, expectedNights(t)))
+    : undefined;
+export const activityDay = (t: Trip, i: Item) =>
+  i.kind === "activity" && i.scheduledDay !== undefined
+    ? i.scheduledDay
+    : stepOffset(t, i.stepId) + i.day;
 export const journeyNights = (t: Trip) =>
-  Math.max(totalNights(t), t.plannedNights ?? 0);
+  Math.max(
+    totalNights(t),
+    expectedNights(t),
+    ...t.items
+      .filter((i) => i.kind === "activity" && i.scheduledDay !== undefined)
+      .map((i) => i.scheduledDay!),
+  );
 export function stepForDay(t: Trip, day: number): Step | undefined {
   let offset = 0;
   for (const step of t.steps) {
@@ -216,9 +249,7 @@ export function activitiesForDay(t: Trip, day: number) {
   return t.items.filter(
     (i) =>
       i.kind === "activity" &&
-      (date
-        ? itemDate(t, i) === date
-        : stepOffset(t, i.stepId) + i.day === day),
+      (date ? itemDate(t, i) === date : activityDay(t, i) === day),
   );
 }
 export function staysForDay(t: Trip, day: number) {
@@ -235,4 +266,8 @@ export function staysForDay(t: Trip, day: number) {
       day < offset + (t.steps.find((s) => s.id === i.stepId)?.nights ?? 0)
     );
   });
+}
+
+export function ensureTripDuration(t: Trip): Trip {
+  return { ...t, plannedNights: expectedNights(t), endDate: plannedEndDate(t) };
 }

@@ -7,7 +7,7 @@ Ces vérifications nécessitent des appareils Apple réels. Les contrôles autom
 3. Créer une activité. Définir un horaire et une durée, la modifier, puis la marquer réalisée.
 4. Ajouter une deuxième activité et réordonner les deux par appui long. Réordonner également deux étapes avec leur poignée. Vérifier les dates et l’absence de déclenchement accidentel du formulaire pendant le geste.
 5. Ajouter un logement réservé. Réduire les nuits de son étape : ses dates de réservation doivent rester identiques, avec un conflit si elles débordent de l’étape.
-6. Dans une fiche, changer l’étape ou le jour d’une activité pour la déplacer à une autre journée.
+6. Dans la fiche d’une activité à Bangkok, changer « Jour du voyage » vers une journée d’une autre étape : vérifier son affichage à la nouvelle date et la conservation de Bangkok, de l’adresse et des coordonnées. Créer aussi un voyage de 20 jours (19 nuits), puis passer de 18 à 19 et 20 nuits d’étapes : le compteur doit conserver /19 et passer en rouge à 20/19.
 7. Choisir une photo dans la photothèque et joindre un PDF puis une image depuis Fichiers. Vérifier l’aperçu local, le retour au voyage et le menu de partage du document.
 8. Ajouter un lieu depuis un lien saisi, le marquer en favori. Placer un autre lieu sur la vue simplifiée et vérifier les coordonnées. L’ouverture d’Apple Plans utilise une application externe, avec ses propres besoins réseau.
 9. Fermer puis relancer HuGoTrip. Vérifier la persistance des dernières modifications, de la photo et des documents.

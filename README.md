@@ -79,8 +79,10 @@ Le fond détaillé utilise désormais des tuiles vectorielles OpenFreeMap et un 
 
 ## Journées et nuits prévues
 
-Dans les options du voyage, le champ « Nombre de nuits prévues » définit la durée souhaitée indépendamment des étapes. Le compteur de l’itinéraire compare les nuits affectées aux étapes à cette durée (par exemple 3/21). Touchez ce compteur pour modifier la durée. Les voyages existants sans durée prévue conservent leur calcul à partir des étapes ; aucune donnée n’est effacée. Si les étapes dépassent la durée souhaitée, elles restent toutes visibles et un avertissement indique le dépassement.
+À la création du voyage, définissez le nombre de jours ou les dates de départ et de retour. Les champs se synchronisent : 20 jours donnent 19 nuits (du 8 au 27 mars, par exemple). Les dates enregistrées définissent le dénominateur du compteur, indépendamment du nombre de nuits des étapes : 18/19, 19/19, puis 20/19. Au dépassement, l’anneau, le compteur et son libellé deviennent rouges. Les dates prévues du voyage ne changent pas en ajustant les nuits des étapes. Les journées supplémentaires restent visibles pour ne pas masquer le dépassement. Touchez le compteur pour modifier les dates ou la durée. Les voyages existants sans cible explicite reçoivent une durée initiale calculée à partir de leurs étapes, qui est ensuite conservée ; aucune activité ni pièce jointe n’est supprimée.
 
 La vue Simple présente destinations, dates et contrôles de nuits. La vue Détaillé ajoute les logements et activités des étapes. La section « Appuyez pour planifier » représente les nuits restantes.
 
 L’onglet Journées présente toutes les dates, y compris les journées sans étape et le jour du retour. Les cartes s’ouvrent au toucher ; la barre de dates permet de rejoindre une journée. Les activités restent réordonnables dans la journée ouverte. Sans dates précises, les cartes utilisent « Jour 1 », « Jour 2 », etc. Les réservations à dates fixes conservent leurs dates.
+
+Dans la fiche d’une activité, « Jour du voyage » permet de la déplacer vers une autre journée, même au-delà de son étape initiale. Ce déplacement conserve l’étape, l’adresse, le lien et les coordonnées. Une activité non déplacée explicitement continue de suivre les dates de son étape. Les documents restent liés à la même activité.

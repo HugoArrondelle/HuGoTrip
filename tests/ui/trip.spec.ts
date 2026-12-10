@@ -350,10 +350,10 @@ test("planned nights, simple/detail itinerary and daily accordion stay consisten
     .fill("08/03/2027");
   await page
     .getByRole("textbox", {
-      name: "Nombre de nuits prévues (facultatif)",
+      name: "Nombre de jours du voyage",
       exact: true,
     })
-    .fill("21");
+    .fill("22");
   await page
     .getByRole("button", { name: "Créer mon voyage", exact: true })
     .click();
@@ -424,4 +424,150 @@ test("planned nights, simple/detail itinerary and daily accordion stay consisten
       exact: true,
     }),
   ).toBeVisible();
+});
+
+test("moving an activity to a different travel day preserves its location", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page
+    .getByRole("button", {
+      name: "Essayer le parcours en Thaïlande",
+      exact: true,
+    })
+    .click();
+  await page.getByRole("button", { name: "Compris", exact: true }).click();
+  await page.getByRole("tab", { name: "Journées", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Déplier le jour 1", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Ajouter une activité", exact: true })
+    .click();
+  await page
+    .getByRole("textbox", { name: "Nom de l’activité", exact: true })
+    .fill("Grand Palais à Bangkok");
+  await page
+    .getByRole("textbox", { name: "Adresse", exact: true })
+    .fill("Na Phra Lan Road, Bangkok");
+  await page
+    .getByRole("textbox", { name: "Latitude (facultative)", exact: true })
+    .fill("13.75");
+  await page
+    .getByRole("textbox", { name: "Longitude (facultative)", exact: true })
+    .fill("100.49");
+  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await page
+    .getByRole("button", {
+      name: "Modifier Grand Palais à Bangkok",
+      exact: true,
+    })
+    .click();
+  await page
+    .getByRole("textbox", { name: "Jour du voyage", exact: true })
+    .fill("5");
+  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await expect(
+    page.getByRole("button", {
+      name: "Modifier Grand Palais à Bangkok",
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  await page
+    .getByRole("button", { name: "Afficher le jour 5", exact: true })
+    .click();
+  await page
+    .getByRole("button", {
+      name: "Modifier Grand Palais à Bangkok",
+      exact: true,
+    })
+    .click();
+  await expect(
+    page.getByRole("textbox", { name: "Jour du voyage", exact: true }),
+  ).toHaveValue("5");
+  await expect(
+    page.getByRole("textbox", { name: "Adresse", exact: true }),
+  ).toHaveValue("Na Phra Lan Road, Bangkok");
+  await expect(
+    page.getByRole("textbox", { name: "Latitude (facultative)", exact: true }),
+  ).toHaveValue("13.75000");
+  await expect(
+    page.getByRole("textbox", { name: "Longitude (facultative)", exact: true }),
+  ).toHaveValue("100.49000");
+  await page.getByRole("button", { name: "Fermer", exact: true }).click();
+  await expect(
+    page.getByText("Bangkok · 12 mars", { exact: true }),
+  ).toBeVisible();
+});
+
+test("20 days fix 19 nights and exceeding the target turns the counter red", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page
+    .getByRole("button", { name: "Créer mon premier voyage", exact: true })
+    .click();
+  await page
+    .getByRole("textbox", { name: "Nom du voyage", exact: true })
+    .fill("Vingt jours en Thaïlande");
+  await page
+    .getByRole("textbox", { name: "Date de départ (facultative)", exact: true })
+    .fill("08/03/2027");
+  await page
+    .getByRole("textbox", { name: "Nombre de jours du voyage", exact: true })
+    .fill("20");
+  await expect(
+    page.getByRole("textbox", {
+      name: "Date de retour (facultative)",
+      exact: true,
+    }),
+  ).toHaveValue("27/03/2027");
+  await page
+    .getByRole("textbox", { name: "Date de retour (facultative)", exact: true })
+    .fill("28/03/2027");
+  await expect(
+    page.getByRole("textbox", {
+      name: "Nombre de jours du voyage",
+      exact: true,
+    }),
+  ).toHaveValue("21");
+  await page
+    .getByRole("textbox", { name: "Date de retour (facultative)", exact: true })
+    .fill("27/03/2027");
+  await page
+    .getByRole("button", { name: "Créer mon voyage", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Ajouter une étape", exact: true })
+    .click();
+  await page
+    .getByRole("textbox", { name: "Destination", exact: true })
+    .fill("Bangkok");
+  await page
+    .getByRole("textbox", { name: "Nombre de nuits", exact: true })
+    .fill("18");
+  await page
+    .getByRole("button", { name: "Enregistrer l’étape", exact: true })
+    .click();
+  await expect(page.getByText("18/19", { exact: true })).toBeVisible();
+  await page
+    .getByRole("button", { name: "Ajouter une nuit à Bangkok", exact: true })
+    .click();
+  await expect(page.getByText("19/19", { exact: true })).toBeVisible();
+  await page
+    .getByRole("button", { name: "Ajouter une nuit à Bangkok", exact: true })
+    .click();
+  await expect(page.getByText("20/19", { exact: true })).toHaveCSS(
+    "color",
+    "rgb(201, 52, 61)",
+  );
+  await expect(page.getByText(/8 mars.*27 mars.*19 nuits/)).toBeVisible();
+  await page.reload();
+  await page
+    .getByRole("button", {
+      name: "Ouvrir Vingt jours en Thaïlande",
+      exact: true,
+    })
+    .click();
+  await expect(page.getByText("20/19", { exact: true })).toBeVisible();
 });
