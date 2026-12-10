@@ -16,10 +16,11 @@ test("create, plan, reserve, attach, export and import a private copy", async ({
   await expect(
     page.getByText("Le fil du voyage", { exact: true }),
   ).toBeVisible();
-  await expect(
-    page.getByText("21 nuits", { exact: true }).first(),
-  ).toBeVisible();
+  await expect(page.getByText("21/21", { exact: true })).toBeVisible();
   await page.getByRole("tab", { name: "Journées", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Déplier le jour 1", exact: true })
+    .click();
   await page
     .getByRole("button", { name: "Ajouter une activité", exact: true })
     .click();
@@ -325,6 +326,102 @@ test("a basemap authorization failure preserves trip points and navigation", asy
   ).toBeVisible();
   await map.getByRole("button", { name: "Chiang Mai", exact: true }).click();
   await expect(page.getByText("11 MARS", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Ajouter une activité à cette journée", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("button", {
+      name: "Ajouter une activité à cette journée",
+      exact: true,
+    }),
+  ).toBeVisible();
   expect(oldRequests).toEqual([]);
+});
+
+test("planned nights, simple/detail itinerary and daily accordion stay consistent", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page
+    .getByRole("button", { name: "Créer mon premier voyage", exact: true })
+    .click();
+  await page
+    .getByRole("textbox", { name: "Nom du voyage", exact: true })
+    .fill("Trois semaines à deux");
+  await page
+    .getByRole("textbox", { name: "Date de départ (facultative)", exact: true })
+    .fill("08/03/2027");
+  await page
+    .getByRole("textbox", {
+      name: "Nombre de nuits prévues (facultatif)",
+      exact: true,
+    })
+    .fill("21");
+  await page
+    .getByRole("button", { name: "Créer mon voyage", exact: true })
+    .click();
+  await expect(page.getByText("0/21", { exact: true })).toBeVisible();
+  await page
+    .getByRole("button", { name: "Ajouter une étape", exact: true })
+    .click();
+  await page
+    .getByRole("textbox", { name: "Destination", exact: true })
+    .fill("Bangkok");
+  await page
+    .getByRole("textbox", { name: "Nombre de nuits", exact: true })
+    .fill("3");
+  await page
+    .getByRole("button", { name: "Enregistrer l’étape", exact: true })
+    .click();
+  await expect(page.getByText("3/21", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("18 nuits à planifier", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", {
+      name: "Ajouter un logement à Bangkok",
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "Détaillé", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Ajouter un logement à Bangkok", exact: true })
+    .click();
+  await page
+    .getByRole("textbox", { name: "Nom du logement", exact: true })
+    .fill("Notre hôtel");
+  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await expect(
+    page.getByText("Notre hôtel", { exact: true }).first(),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Simple", exact: true }).click();
+  await expect(page.getByText("Notre hôtel", { exact: true })).toHaveCount(0);
+  await page.getByRole("tab", { name: "Journées", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Déplier le jour 22", exact: true }),
+  ).toBeAttached();
+  await expect(
+    page.getByText("Arrivée à Bangkok", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Déplier le jour 1", exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Déplier le jour 4", exact: true })
+    .click();
+  await expect(
+    page.getByText(
+      "Cette journée fait partie du voyage, mais sa destination reste à définir.",
+      { exact: true },
+    ),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Afficher le jour 1", exact: true })
+    .click();
+  await expect(
+    page.getByText("Notre hôtel", { exact: true }).first(),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", {
+      name: "Ajouter une activité à cette journée",
+      exact: true,
+    }),
+  ).toBeVisible();
 });

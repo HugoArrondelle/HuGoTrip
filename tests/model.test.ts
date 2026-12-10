@@ -126,3 +126,29 @@ test("unknown library versions and negative nights are rejected", () => {
     false,
   );
 });
+
+test("planned nights keep unassigned calendar days visible, including the final day", async () => {
+  const { journeyNights, stepForDay } = await import("../src/model");
+  const t = makeExample();
+  t.steps = t.steps.slice(0, 1);
+  t.plannedNights = 21;
+  assert.equal(totalNights(t), 3);
+  assert.equal(journeyNights(t), 21);
+  assert.equal(stepForDay(t, 2)?.name, "Bangkok");
+  assert.equal(stepForDay(t, 3), undefined);
+  assert.equal(stepForDay(t, 21), undefined);
+  t.plannedNights = 3;
+  assert.equal(stepForDay(t, 3)?.name, "Bangkok");
+});
+test("legacy trips and overplanned trips retain every assigned day", async () => {
+  const { journeyNights } = await import("../src/model");
+  const t = makeExample();
+  delete t.plannedNights;
+  assert.equal(journeyNights(t), 21);
+  t.plannedNights = 10;
+  assert.equal(journeyNights(t), 21);
+  assert.equal(
+    TripSchema.safeParse({ ...t, plannedNights: -1 }).success,
+    false,
+  );
+});

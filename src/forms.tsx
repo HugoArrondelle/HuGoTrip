@@ -13,6 +13,7 @@ import {
   emptyItem,
   stepOffset,
   uid,
+  totalNights,
 } from "./model";
 import { Button, Field, Sheet, Txt, s, usePalette } from "./ui";
 import { keepImage } from "./files";
@@ -76,6 +77,9 @@ export function TripForm({
   const [title, setTitle] = useState(trip?.title ?? ""),
     [start, setStart] = useState(inputDate(trip?.startDate)),
     [cover, setCover] = useState(trip?.cover),
+    [plannedNights, setPlannedNights] = useState(
+      trip ? String(trip.plannedNights ?? totalNights(trip)) : "",
+    ),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   const photo = async () => {
@@ -99,12 +103,22 @@ export function TripForm({
   const submit = () => {
     try {
       if (!title.trim()) throw new Error("Donnez un nom au voyage.");
+      if (
+        plannedNights.trim() &&
+        (!Number.isInteger(Number(plannedNights)) ||
+          Number(plannedNights) < 0 ||
+          Number(plannedNights) > 3650)
+      )
+        throw new Error("Indiquez un nombre de nuits compris entre 0 et 3650.");
       onSave(
         TripSchema.parse({
           ...trip,
           id: trip?.id ?? uid(),
           title: title.trim(),
           startDate: parseDate(start),
+          plannedNights: plannedNights.trim()
+            ? Number(plannedNights)
+            : undefined,
           cover,
           steps: trip?.steps ?? [],
           items: trip?.items ?? [],
@@ -132,6 +146,14 @@ export function TripForm({
         onChangeText={setStart}
         placeholder="JJ/MM/AAAA"
         hint="Sans date, le programme s’affiche en Jour 1, Jour 2…"
+      />
+      <Field
+        label="Nombre de nuits prévues (facultatif)"
+        value={plannedNights}
+        onChangeText={setPlannedNights}
+        keyboardType="number-pad"
+        placeholder="21"
+        hint="La durée prévue permet de repérer les nuits et journées qu’il reste à planifier."
       />
       {cover && (
         <Image

@@ -53,6 +53,7 @@ export const TripSchema = z
     id: text,
     title: text.min(1),
     startDate: date.optional(),
+    plannedNights: z.number().int().min(0).max(3650).optional(),
     cover: localUri.optional(),
     steps: z.array(StepSchema).max(100),
     items: z.array(ItemSchema).max(3000),
@@ -185,6 +186,7 @@ export function makeExample(): Trip {
     id: uid(),
     title: "Trois semaines en Thaïlande",
     startDate: "2027-03-08",
+    plannedNights: 21,
     steps: places.map(([name, nights, lat, lon]) => ({
       id: uid(),
       name,
@@ -195,4 +197,42 @@ export function makeExample(): Trip {
     items: [],
     documents: [],
   };
+}
+
+// Older trips keep their step-based duration until an intended duration is supplied.
+export const journeyNights = (t: Trip) =>
+  Math.max(totalNights(t), t.plannedNights ?? 0);
+export function stepForDay(t: Trip, day: number): Step | undefined {
+  let offset = 0;
+  for (const step of t.steps) {
+    if (day >= offset && day < offset + step.nights) return step;
+    offset += step.nights;
+  }
+  if (day === offset && day === journeyNights(t)) return t.steps.at(-1);
+  return undefined;
+}
+export function activitiesForDay(t: Trip, day: number) {
+  const date = t.startDate ? addDays(t.startDate, day) : undefined;
+  return t.items.filter(
+    (i) =>
+      i.kind === "activity" &&
+      (date
+        ? itemDate(t, i) === date
+        : stepOffset(t, i.stepId) + i.day === day),
+  );
+}
+export function staysForDay(t: Trip, day: number) {
+  const date = t.startDate ? addDays(t.startDate, day) : undefined;
+  return t.items.filter((i) => {
+    if (i.kind !== "stay") return false;
+    if (date && i.fixedDate)
+      return (
+        date >= i.fixedDate && date < (i.endDate ?? addDays(i.fixedDate, 1))
+      );
+    const offset = stepOffset(t, i.stepId);
+    return (
+      day >= offset + i.day &&
+      day < offset + (t.steps.find((s) => s.id === i.stepId)?.nights ?? 0)
+    );
+  });
 }

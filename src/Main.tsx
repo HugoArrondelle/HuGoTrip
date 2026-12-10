@@ -22,10 +22,8 @@ import {
 } from "@expo-google-fonts/dm-sans";
 import DraggableFlatList from "react-native-draggable-flatlist";
 import {
-  ArrowDown,
   ArrowLeft,
   ArrowRight,
-  ArrowUp,
   BedDouble,
   CalendarDays,
   Check,
@@ -36,7 +34,6 @@ import {
   Download,
   Ellipsis,
   FileText,
-  GripVertical,
   Heart,
   Map,
   MapPin,
@@ -68,12 +65,17 @@ import {
   Step,
   stepOffset,
   totalNights,
+  journeyNights,
+  stepForDay,
+  activitiesForDay,
   Trip,
   TripSchema,
 } from "./model";
 import { initialLibrary, loadLibrary, saveLibrary } from "./storage";
 import { exportTrip, importTrip, pickAttachment, showDocument } from "./files";
 import { ItemForm, StepForm, TripForm } from "./forms";
+import { JourneyDays } from "./JourneyDays";
+import { NightProgress, RouteStep } from "./ItineraryViews";
 import { CoverArt, RouteMap } from "./RouteMap";
 import { DocumentViewer } from "./DocumentViewer";
 import {
@@ -120,6 +122,8 @@ export default function Main() {
     [showMap, setShowMap] = useState(true),
     [pointMode, setPointMode] = useState(false),
     [day, setDay] = useState(0),
+    [routeDetailed, setRouteDetailed] = useState(false),
+    [expandDayOnMount, setExpandDayOnMount] = useState(false),
     [filter, setFilter] = useState<"all" | "stay" | "favorite">("all");
   const [fontsLoaded, fontError] = useFonts({
     DM: DMSans_400Regular,
@@ -180,7 +184,7 @@ export default function Main() {
     return () => sub.remove();
   }, [loaded]);
   useEffect(() => {
-    if (trip && day > totalNights(trip)) setDay(totalNights(trip));
+    if (trip && day > journeyNights(trip)) setDay(journeyNights(trip));
   }, [trip, day]);
   const notify = (title: string, message: string) =>
     setNotice({ title, message });
@@ -392,37 +396,8 @@ export default function Main() {
       </View>
     );
   const c = palette;
-  const nights = trip ? totalNights(trip) : 0;
-  const today = trip?.startDate ? addDays(trip.startDate, day) : undefined;
-  const activeStep = trip
-    ? ([...trip.steps].reverse().find((st) => stepOffset(trip, st.id) <= day) ??
-      trip.steps[0])
-    : undefined;
-  const dayItems = trip
-    ? trip.items.filter(
-        (i) =>
-          i.kind === "activity" &&
-          (today
-            ? itemDate(trip, i) === today
-            : stepOffset(trip, i.stepId) + i.day === day),
-      )
-    : [];
-  const dayStays = trip
-    ? trip.items.filter((i) => {
-        if (i.kind !== "stay") return false;
-        if (today && i.fixedDate)
-          return (
-            today >= i.fixedDate &&
-            today < (i.endDate ?? addDays(i.fixedDate, 1))
-          );
-        const offset = stepOffset(trip, i.stepId);
-        return (
-          day >= offset + i.day &&
-          day <
-            offset + (trip.steps.find((s) => s.id === i.stepId)?.nights ?? 0)
-        );
-      })
-    : [];
+  const nights = trip ? journeyNights(trip) : 0;
+  const activeStep = trip ? stepForDay(trip, day) : undefined;
   const warnings = trip
     ? trip.items.filter(
         (i) =>
@@ -431,14 +406,13 @@ export default function Main() {
             i.day > (trip.steps.find((s) => s.id === i.stepId)?.nights ?? 0)),
       )
     : [];
-  const reorderActivities = (data: Item[]) => {
+  const reorderActivities = (n: number, data: Item[]) => {
     if (!trip) return;
+    const ids = new Set(activitiesForDay(trip, n).map((i) => i.id));
     let cursor = 0;
     updateTrip({
       ...trip,
-      items: trip.items.map((i) =>
-        dayItems.some((d) => d.id === i.id) ? data[cursor++] : i,
-      ),
+      items: trip.items.map((i) => (ids.has(i.id) ? data[cursor++] : i)),
     });
   };
   const tabInfo: [Tab, any, string][] = [
@@ -455,21 +429,18 @@ export default function Main() {
           selected={activeStep?.id}
           onStep={(id) => {
             setDay(stepOffset(trip!, id));
+            setExpandDayOnMount(true);
             setTab("days");
           }}
         />
       )}
-      <View style={s.between}>
-        <View>
-          <Txt style={[s.eyebrow, { color: c.muted }]}>ÉTAPE PAR ÉTAPE</Txt>
-          <Txt style={s.h2}>Le fil du voyage</Txt>
-        </View>
-        <View style={[s.chip, { backgroundColor: c.tint }]}>
-          <Txt style={{ color: c.accent, fontFamily: "DMB", fontSize: 12 }}>
-            {nights} nuits
-          </Txt>
-        </View>
-      </View>
+      <Txt style={s.h2}>Le fil du voyage</Txt>
+      <NightProgress
+        trip={trip!}
+        detailed={routeDetailed}
+        onChange={setRouteDetailed}
+        onEdit={() => setEditor({ type: "trip", trip })}
+      />
       {warnings.length > 0 && (
         <Pressable
           onPress={() =>
@@ -500,88 +471,6 @@ export default function Main() {
       </Txt>
     </View>
   );
-  const dayHeader = (
-    <View style={{ gap: 18, paddingHorizontal: 22, paddingBottom: 16 }}>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ gap: 8 }}
-      >
-        {Array.from({ length: nights + 1 }, (_, n) => (
-          <Pressable
-            key={n}
-            accessibilityRole="button"
-            onPress={() => setDay(n)}
-            style={{
-              width: 68,
-              paddingVertical: 12,
-              borderRadius: 20,
-              backgroundColor: day === n ? c.ink : c.card,
-              borderWidth: 1,
-              borderColor: day === n ? c.ink : c.line,
-              alignItems: "center",
-              gap: 3,
-            }}
-          >
-            <Txt
-              style={{
-                fontSize: 10,
-                color: day === n ? c.card : c.muted,
-                fontFamily: "DMB",
-              }}
-            >
-              {trip?.startDate
-                ? new Date(`${addDays(trip.startDate, n)}T12:00:00Z`)
-                    .toLocaleDateString("fr-FR", {
-                      weekday: "short",
-                      timeZone: "UTC",
-                    })
-                    .toUpperCase()
-                : "JOUR"}
-            </Txt>
-            <Txt
-              style={{
-                fontSize: 22,
-                fontFamily: "DMB",
-                color: day === n ? c.card : c.ink,
-              }}
-            >
-              {trip?.startDate
-                ? Number(addDays(trip.startDate, n).slice(-2))
-                : n + 1}
-            </Txt>
-          </Pressable>
-        ))}
-      </ScrollView>
-      {showMap && <RouteMap trip={trip!} selected={activeStep?.id} />}
-      <View style={s.between}>
-        <View>
-          <Txt style={[s.eyebrow, { color: c.muted }]}>
-            {today ? formatDate(today).toUpperCase() : `JOUR ${day + 1}`}
-          </Txt>
-          <Txt style={s.h2}>{activeStep?.name ?? "Votre programme"}</Txt>
-        </View>
-        <IconButton
-          icon={Plus}
-          label="Ajouter une activité à cette journée"
-          onPress={() =>
-            addItem("activity", {
-              stepId: activeStep?.id,
-              day: activeStep ? day - stepOffset(trip!, activeStep.id) : 0,
-            })
-          }
-        />
-      </View>
-      {dayStays.map((stay) => renderItem(stay))}
-      {dayItems.length > 0 && (
-        <Txt style={{ fontSize: 12, color: c.muted }}>
-          Maintenez une activité pour la réordonner. Modifiez-la pour changer de
-          journée.
-        </Txt>
-      )}
-    </View>
-  );
-
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: c.bg }}>
       <SafeAreaProvider>
@@ -768,9 +657,9 @@ export default function Main() {
                               style={{ fontSize: 12, color: c.muted, flex: 1 }}
                             >
                               {t.startDate
-                                ? `${formatDate(t.startDate, true)} → ${formatDate(addDays(t.startDate, totalNights(t)), true)}`
+                                ? `${formatDate(t.startDate, true)} → ${formatDate(addDays(t.startDate, journeyNights(t)), true)}`
                                 : "Dates à définir"}{" "}
-                              · {totalNights(t)} nuits
+                              · {journeyNights(t)} nuits
                             </Txt>
                           </View>
                           <Txt
@@ -900,6 +789,7 @@ export default function Main() {
                           accessibilityLabel={label}
                           onPress={() => {
                             setTab(key);
+                            setExpandDayOnMount(false);
                             setPointMode(false);
                           }}
                           style={{
@@ -950,7 +840,43 @@ export default function Main() {
                         </View>
                       }
                       ListFooterComponent={
-                        <View style={{ paddingHorizontal: 22, marginTop: 16 }}>
+                        <View
+                          style={{
+                            paddingHorizontal: 22,
+                            marginTop: 16,
+                            gap: 12,
+                          }}
+                        >
+                          {nights > totalNights(trip) && (
+                            <Pressable
+                              accessibilityRole="button"
+                              onPress={() => setEditor({ type: "step" })}
+                              style={[
+                                s.card,
+                                {
+                                  borderStyle: "dashed",
+                                  borderColor: c.line,
+                                  backgroundColor: c.soft,
+                                },
+                              ]}
+                            >
+                              <View style={s.between}>
+                                <View style={{ flex: 1 }}>
+                                  <Txt style={s.h3}>Appuyez pour planifier</Txt>
+                                  <Txt style={{ color: c.muted, fontSize: 12 }}>
+                                    {trip.startDate
+                                      ? `${formatDate(addDays(trip.startDate, totalNights(trip)), true)} → ${formatDate(addDays(trip.startDate, nights), true)}`
+                                      : `Jour ${totalNights(trip) + 1} → ${nights + 1}`}
+                                  </Txt>
+                                </View>
+                                <Txt
+                                  style={{ fontFamily: "DMB", color: c.accent }}
+                                >
+                                  {nights - totalNights(trip)} nuits
+                                </Txt>
+                              </View>
+                            </Pressable>
+                          )}
                           <Button
                             label="Ajouter une étape"
                             onPress={() => setEditor({ type: "step" })}
@@ -958,234 +884,57 @@ export default function Main() {
                           />
                         </View>
                       }
-                      renderItem={({ item: st, drag, isActive, getIndex }) => {
-                        const index = getIndex() ?? 0;
-                        const offset = stepOffset(trip, st.id);
-                        const start = trip.startDate
-                          ? addDays(trip.startDate, offset)
-                          : undefined;
-                        const stays = trip.items.filter(
-                          (i) => i.stepId === st.id && i.kind === "stay",
-                        );
-                        return (
-                          <View
-                            style={{
-                              paddingHorizontal: 22,
-                              marginBottom: 12,
-                              opacity: isActive ? 0.8 : 1,
-                            }}
-                          >
-                            <View
-                              style={[
-                                s.card,
-                                {
-                                  backgroundColor: c.card,
-                                  borderColor: isActive ? c.accent : c.line,
-                                },
-                              ]}
-                            >
-                              <View
-                                style={[s.row, { alignItems: "flex-start" }]}
-                              >
-                                <View
-                                  style={{
-                                    width: 30,
-                                    height: 30,
-                                    borderRadius: 15,
-                                    backgroundColor: c.tint,
-                                    alignItems: "center",
-                                    justifyContent: "center",
-                                    marginTop: 2,
-                                  }}
-                                >
-                                  <Txt
-                                    style={{
-                                      color: c.accent,
-                                      fontFamily: "DMB",
-                                      fontSize: 13,
-                                    }}
-                                  >
-                                    {index + 1}
-                                  </Txt>
-                                </View>
-                                <Pressable
-                                  accessibilityRole="button"
-                                  accessibilityLabel={`Modifier l’étape ${st.name}`}
-                                  onPress={() =>
-                                    setEditor({ type: "step", step: st })
-                                  }
-                                  style={{ flex: 1, gap: 4 }}
-                                >
-                                  <Txt style={s.h3}>{st.name}</Txt>
-                                  <Txt style={{ fontSize: 12, color: c.muted }}>
-                                    {start
-                                      ? `${formatDate(start, true)} → ${formatDate(addDays(start, st.nights), true)}`
-                                      : `Jour ${offset + 1} → ${offset + st.nights + 1}`}
-                                  </Txt>
-                                </Pressable>
-                                <Pressable
-                                  accessibilityRole="button"
-                                  accessibilityLabel={`Déplacer ${st.name}`}
-                                  onLongPress={drag}
-                                  delayLongPress={180}
-                                  style={{ padding: 6 }}
-                                >
-                                  <GripVertical size={21} color={c.muted} />
-                                </Pressable>
-                              </View>
-                              <View
-                                style={[
-                                  s.between,
-                                  {
-                                    marginTop: 15,
-                                    paddingTop: 13,
-                                    borderTopWidth: 1,
-                                    borderColor: c.line,
-                                  },
-                                ]}
-                              >
-                                <View style={s.row}>
-                                  <BedDouble size={16} color={c.muted} />
-                                  <Pressable
-                                    onPress={() =>
-                                      addItem("stay", { stepId: st.id })
-                                    }
-                                    accessibilityRole="button"
-                                    accessibilityLabel={`Ajouter un logement à ${st.name}`}
-                                  >
-                                    <Txt
-                                      style={{
-                                        fontSize: 12,
-                                        color: stays.length
-                                          ? c.accent
-                                          : c.muted,
-                                      }}
-                                    >
-                                      {stays.length
-                                        ? `${stays.length} logement${stays.length > 1 ? "s" : ""}`
-                                        : "Ajouter un logement"}
-                                    </Txt>
-                                  </Pressable>
-                                </View>
-                                <View style={[s.row, { gap: 10 }]}>
-                                  <Pressable
-                                    accessibilityRole="button"
-                                    accessibilityLabel={`Retirer une nuit à ${st.name}`}
-                                    disabled={st.nights === 0}
-                                    onPress={() =>
-                                      updateTrip({
-                                        ...trip,
-                                        steps: trip.steps.map((x) =>
-                                          x.id === st.id
-                                            ? { ...x, nights: x.nights - 1 }
-                                            : x,
-                                        ),
-                                      })
-                                    }
-                                    style={{
-                                      padding: 5,
-                                      opacity: st.nights === 0 ? 0.3 : 1,
-                                    }}
-                                  >
-                                    <Txt style={{ fontSize: 22 }}>−</Txt>
-                                  </Pressable>
-                                  <Txt
-                                    style={{ fontSize: 12, fontFamily: "DMB" }}
-                                  >
-                                    {st.nights}{" "}
-                                    {st.nights === 1 ? "nuit" : "nuits"}
-                                  </Txt>
-                                  <Pressable
-                                    accessibilityRole="button"
-                                    accessibilityLabel={`Ajouter une nuit à ${st.name}`}
-                                    disabled={st.nights >= 365}
-                                    onPress={() =>
-                                      updateTrip({
-                                        ...trip,
-                                        steps: trip.steps.map((x) =>
-                                          x.id === st.id
-                                            ? { ...x, nights: x.nights + 1 }
-                                            : x,
-                                        ),
-                                      })
-                                    }
-                                    style={{ padding: 5 }}
-                                  >
-                                    <Plus size={18} color={c.ink} />
-                                  </Pressable>
-                                </View>
-                              </View>
-                              {Platform.OS === "web" && (
-                                <View
-                                  style={[
-                                    s.row,
-                                    {
-                                      justifyContent: "flex-end",
-                                      gap: 5,
-                                      marginTop: 6,
-                                    },
-                                  ]}
-                                >
-                                  <Pressable
-                                    accessibilityLabel={`Monter ${st.name}`}
-                                    onPress={() => moveStep(index, -1)}
-                                    style={{ padding: 5 }}
-                                  >
-                                    <ArrowUp size={15} color={c.muted} />
-                                  </Pressable>
-                                  <Pressable
-                                    accessibilityLabel={`Descendre ${st.name}`}
-                                    onPress={() => moveStep(index, 1)}
-                                    style={{ padding: 5 }}
-                                  >
-                                    <ArrowDown size={15} color={c.muted} />
-                                  </Pressable>
-                                </View>
-                              )}
-                            </View>
-                          </View>
-                        );
-                      }}
+                      renderItem={({ item: st, drag, isActive, getIndex }) => (
+                        <RouteStep
+                          trip={trip}
+                          step={st}
+                          index={getIndex() ?? 0}
+                          detailed={routeDetailed}
+                          drag={drag}
+                          isActive={isActive}
+                          onEdit={() => setEditor({ type: "step", step: st })}
+                          onNights={(n) =>
+                            updateTrip({
+                              ...trip,
+                              steps: trip.steps.map((x) =>
+                                x.id === st.id ? { ...x, nights: n } : x,
+                              ),
+                            })
+                          }
+                          onMove={(delta) => moveStep(getIndex() ?? 0, delta)}
+                          onAddStay={() => addItem("stay", { stepId: st.id })}
+                          onAddActivity={() =>
+                            addItem("activity", { stepId: st.id })
+                          }
+                          renderItem={renderItem}
+                          onEditItem={(item) =>
+                            setEditor({
+                              type: "item",
+                              kind: item.kind,
+                              item,
+                              stepId: item.stepId,
+                            })
+                          }
+                        />
+                      )}
                     />
                   )}
                   {tab === "days" && (
-                    <DraggableFlatList
-                      data={dayItems}
-                      keyExtractor={(i) => i.id}
-                      onDragEnd={({ data }) => reorderActivities(data)}
-                      containerStyle={{ flex: 1 }}
-                      contentContainerStyle={{ paddingBottom: 30 }}
-                      ListHeaderComponent={dayHeader}
-                      ListEmptyComponent={
-                        <View style={{ paddingHorizontal: 22 }}>
-                          <Empty
-                            icon={Sun}
-                            title="Une journée à imaginer"
-                            description="Ajoutez une visite, une balade ou un moment pour ne rien faire."
-                            action={
-                              <Button
-                                label="Ajouter une activité"
-                                onPress={() =>
-                                  addItem("activity", {
-                                    stepId: activeStep?.id,
-                                    day: activeStep
-                                      ? day - stepOffset(trip, activeStep.id)
-                                      : 0,
-                                  })
-                                }
-                                subtle
-                              />
-                            }
-                          />
-                        </View>
+                    <JourneyDays
+                      trip={trip}
+                      selectedDay={day}
+                      expandOnMount={expandDayOnMount}
+                      onSelectDay={setDay}
+                      showMap={showMap}
+                      renderItem={renderItem}
+                      onReorder={reorderActivities}
+                      onAddStep={() => setEditor({ type: "step" })}
+                      onAddActivity={(n, step) =>
+                        addItem("activity", {
+                          stepId: step.id,
+                          day: n - stepOffset(trip, step.id),
+                        })
                       }
-                      renderItem={({ item, drag }) => (
-                        <View
-                          style={{ paddingHorizontal: 22, paddingBottom: 12 }}
-                        >
-                          {renderItem(item, drag)}
-                        </View>
-                      )}
                     />
                   )}
                   {tab === "places" && (
@@ -1562,13 +1311,15 @@ export default function Main() {
                   icon={Sun}
                   subtle
                   onPress={() =>
-                    addItem("activity", {
-                      stepId: tab === "days" ? activeStep?.id : undefined,
-                      day:
-                        tab === "days" && activeStep
-                          ? day - stepOffset(trip, activeStep.id)
-                          : undefined,
-                    })
+                    tab === "days" && !activeStep
+                      ? setEditor({ type: "step" })
+                      : addItem("activity", {
+                          stepId: tab === "days" ? activeStep?.id : undefined,
+                          day:
+                            tab === "days" && activeStep
+                              ? day - stepOffset(trip, activeStep.id)
+                              : undefined,
+                        })
                   }
                 />
                 <Button

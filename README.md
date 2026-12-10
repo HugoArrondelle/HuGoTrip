@@ -76,3 +76,11 @@ La carte est générée par MapLibre GL JS dans une WebView iOS et une iframe su
 Les requêtes de recherche vont vers `photon.komoot.io` (le texte saisi est transmis à ce service) ; les tuiles vont vers `tiles.openfreemap.org` (la zone consultée est demandée au fournisseur). Ces services publics sont soumis à leurs conditions et disponibilités ; cette V1 privée ne dispose pas d’un contrat de disponibilité. L’environnement cloud doit autoriser ces deux domaines pour tester leurs réponses réelles. Les tests de parcours simulent la réponse de recherche ; les tests du globe utilisent les données embarquées.
 
 Le fond détaillé utilise désormais des tuiles vectorielles OpenFreeMap et un style local sans symboles ni libellés, au lieu des images CARTO. Un test de parcours simule un refus HTTP 401 du fournisseur : les points du voyage et la navigation restent disponibles avec le fond embarqué. L’accès réel au nouveau fournisseur reste à vérifier lorsque son domaine est autorisé dans le cloud.
+
+## Journées et nuits prévues
+
+Dans les options du voyage, le champ « Nombre de nuits prévues » définit la durée souhaitée indépendamment des étapes. Le compteur de l’itinéraire compare les nuits affectées aux étapes à cette durée (par exemple 3/21). Touchez ce compteur pour modifier la durée. Les voyages existants sans durée prévue conservent leur calcul à partir des étapes ; aucune donnée n’est effacée. Si les étapes dépassent la durée souhaitée, elles restent toutes visibles et un avertissement indique le dépassement.
+
+La vue Simple présente destinations, dates et contrôles de nuits. La vue Détaillé ajoute les logements et activités des étapes. La section « Appuyez pour planifier » représente les nuits restantes.
+
+L’onglet Journées présente toutes les dates, y compris les journées sans étape et le jour du retour. Les cartes s’ouvrent au toucher ; la barre de dates permet de rejoindre une journée. Les activités restent réordonnables dans la journée ouverte. Sans dates précises, les cartes utilisent « Jour 1 », « Jour 2 », etc. Les réservations à dates fixes conservent leurs dates.
